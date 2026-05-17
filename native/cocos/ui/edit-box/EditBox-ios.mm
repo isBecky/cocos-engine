@@ -367,11 +367,33 @@ static EditboxManager *instance = nil;
         }
         totalItemsWidth += ITEM_MARGIN_WIDTH;
     }
-    [[textViewBarButtonItem customView]
-        setFrame:CGRectMake(0,
-                            0,
-                            getSafeAreaRect().size.width - totalItemsWidth,
-                            getTextInputHeight(g_isMultiline))];
+    CGFloat targetWidth = getSafeAreaRect().size.width - totalItemsWidth;
+    UIView *customView = [textViewBarButtonItem customView];
+    [customView setFrame:CGRectMake(0, 0, targetWidth, getTextInputHeight(g_isMultiline))];
+    textViewBarButtonItem.width = targetWidth;
+    
+    // For iOS 11+ and Xcode 16/26.5+, force width using explicit Auto Layout constraints
+    // Keep translatesAutoresizingMaskIntoConstraints = YES so the system handles Y-axis alignment
+    NSLayoutConstraint *widthConstraint = [NSLayoutConstraint constraintWithItem:customView
+                                                                       attribute:NSLayoutAttributeWidth
+                                                                       relatedBy:NSLayoutRelationEqual
+                                                                          toItem:nil
+                                                                       attribute:NSLayoutAttributeNotAnAttribute
+                                                                      multiplier:1.0
+                                                                        constant:targetWidth];
+    widthConstraint.active = YES;
+    
+    NSLayoutConstraint *heightConstraint = [NSLayoutConstraint constraintWithItem:customView
+                                                                        attribute:NSLayoutAttributeHeight
+                                                                        relatedBy:NSLayoutRelationEqual
+                                                                           toItem:nil
+                                                                        attribute:NSLayoutAttributeNotAnAttribute
+                                                                       multiplier:1.0
+                                                                         constant:getTextInputHeight(g_isMultiline)];
+    heightConstraint.active = YES;
+    
+    NSLog(@"[Cocos EditBox Fix] setInputWidthOf called, targetWidth: %f", targetWidth);
+    
     return textViewBarButtonItem;
 }
 - (void) addInputAccessoryViewForTextView: (InputBoxPair*)inputbox
@@ -385,6 +407,7 @@ static EditboxManager *instance = nil;
     [toolbar setBackgroundColor:[UIColor darkGrayColor]];
     
     UITextView* textView = [[UITextView alloc] init];
+    textView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     textView.textColor = [UIColor blackColor];
     textView.backgroundColor = [UIColor whiteColor];
     textView.layer.cornerRadius = 5.0;
@@ -438,6 +461,7 @@ static EditboxManager *instance = nil;
     [toolbar setBackgroundColor:[UIColor darkGrayColor]];
     
     UITextField* textField = [[UITextField alloc] init];
+    textField.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     textField.borderStyle = UITextBorderStyleRoundedRect;
     textField.textColor = [UIColor blackColor];
     textField.backgroundColor = [UIColor whiteColor];
