@@ -385,6 +385,12 @@ static EditboxManager *instance = nil;
     textView.layer.cornerRadius = 5.0;
     textView.clipsToBounds = YES;
     textView.text = [NSString stringWithUTF8String:showInfo->defaultValue.c_str()];
+    if (@available(iOS 11.0, *)) {
+        textView.smartQuotesType = UITextSmartQuotesTypeNo;
+        textView.smartDashesType = UITextSmartDashesTypeNo;
+        ((UITextView*)[inputbox inputOnView]).smartQuotesType = UITextSmartQuotesTypeNo;
+        ((UITextView*)[inputbox inputOnView]).smartDashesType = UITextSmartDashesTypeNo;
+    }
     
     // Create a container view to act as B, preventing A from leaking past its margins
     UIView *container = [[UIView alloc] init];
@@ -411,16 +417,14 @@ static EditboxManager *instance = nil;
     [confirmBtn addTarget:btnHandler
                    action:@selector(buttonTapped:)
          forControlEvents:UIControlEventTouchUpInside];
-    NSString *confirmTitle = [NSString stringWithUTF8String:showInfo->confirmType.c_str()];
+    // 获取多语言支持的文本
+    NSString *confirmTitle = getConfirmButtonTitle(showInfo->confirmType);
     if (confirmTitle.length > 0) {
-        confirmTitle = [confirmTitle capitalizedString];
+        confirmTitle = [confirmTitle capitalizedString]; // 保证纯英文下首字母大写，对中文无影响
     }
-    [confirmBtn setTitle:confirmTitle
-             forState:UIControlStateNormal];
-    [confirmBtn setTitleColor:[UIColor systemBlueColor]
-                  forState:UIControlStateNormal];
-    [confirmBtn setTitleColor:[UIColor darkTextColor]
-                  forState:UIControlStateHighlighted];
+    [confirmBtn setTitle:confirmTitle forState:UIControlStateNormal];
+    [confirmBtn setTitleColor:[UIColor systemBlueColor] forState:UIControlStateNormal];
+    [confirmBtn setTitleColor:[UIColor darkTextColor] forState:UIControlStateHighlighted];
     
     [toolbar addSubview:container];
     [toolbar addSubview:confirmBtn];
@@ -466,6 +470,12 @@ static EditboxManager *instance = nil;
     textField.textColor = [UIColor blackColor];
     textField.backgroundColor = [UIColor whiteColor];
     textField.text = [NSString stringWithUTF8String:showInfo->defaultValue.c_str()];
+    if (@available(iOS 11.0, *)) {
+        textField.smartQuotesType = UITextSmartQuotesTypeNo;
+        textField.smartDashesType = UITextSmartDashesTypeNo;
+        ((UITextField*)[inputbox inputOnView]).smartQuotesType = UITextSmartQuotesTypeNo;
+        ((UITextField*)[inputbox inputOnView]).smartDashesType = UITextSmartDashesTypeNo;
+    }
     
     // Create a container view to act as B, preventing A from leaking past its margins
     UIView *container = [[UIView alloc] init];
@@ -493,16 +503,14 @@ static EditboxManager *instance = nil;
     [confirmBtn addTarget:btnHandler
                    action:@selector(buttonTapped:)
          forControlEvents:UIControlEventTouchUpInside];
-    NSString *confirmTitle = [NSString stringWithUTF8String:showInfo->confirmType.c_str()];
+    // 获取多语言支持的文本
+    NSString *confirmTitle = getConfirmButtonTitle(showInfo->confirmType);
     if (confirmTitle.length > 0) {
-        confirmTitle = [confirmTitle capitalizedString];
+        confirmTitle = [confirmTitle capitalizedString]; // 保证纯英文下首字母大写，对中文无影响
     }
-    [confirmBtn setTitle:confirmTitle
-             forState:UIControlStateNormal];
-    [confirmBtn setTitleColor:[UIColor systemBlueColor]
-                  forState:UIControlStateNormal];
-    [confirmBtn setTitleColor:[UIColor darkTextColor]
-                  forState:UIControlStateHighlighted];
+    [confirmBtn setTitle:confirmTitle forState:UIControlStateNormal];
+    [confirmBtn setTitleColor:[UIColor systemBlueColor] forState:UIControlStateNormal];
+    [confirmBtn setTitleColor:[UIColor darkTextColor] forState:UIControlStateHighlighted];
     
     [toolbar addSubview:container];
     [toolbar addSubview:confirmBtn];
@@ -550,6 +558,18 @@ static EditboxManager *instance = nil;
         CustomToolbar *toolbar = (CustomToolbar *)[[ret inputOnView] inputAccessoryView];
         [toolbar setFrame:CGRectMake(0, 0, safeArea.size.width, toolbar.customHeight)];
         [self setInputWidthOf:[[ret inputOnView] inputAccessoryView] ];
+        
+        // Dynamically update confirm button title when cached view is reused
+        NSString *confirmTitle = getConfirmButtonTitle(showInfo->confirmType);
+        if (confirmTitle.length > 0) {
+            confirmTitle = [confirmTitle capitalizedString];
+        }
+        for (UIView *subview in toolbar.subviews) {
+            if ([subview isKindOfClass:[UIButton class]]) {
+                [(UIButton *)subview setTitle:confirmTitle forState:UIControlStateNormal];
+                break;
+            }
+        }
     } else {
         ret = [[InputBoxPair alloc] init];
         [ret setInputOnView:[[UITextView alloc]
@@ -580,6 +600,18 @@ static EditboxManager *instance = nil;
         CustomToolbar *toolbar = (CustomToolbar *)[[ret inputOnView] inputAccessoryView];
         [toolbar setFrame:CGRectMake(0, 0, safeArea.size.width, toolbar.customHeight)];
         [self setInputWidthOf:[[ret inputOnView] inputAccessoryView] ];
+        
+        // Dynamically update confirm button title when cached view is reused
+        NSString *confirmTitle = getConfirmButtonTitle(showInfo->confirmType);
+        if (confirmTitle.length > 0) {
+            confirmTitle = [confirmTitle capitalizedString];
+        }
+        for (UIView *subview in toolbar.subviews) {
+            if ([subview isKindOfClass:[UIButton class]]) {
+                [(UIButton *)subview setTitle:confirmTitle forState:UIControlStateNormal];
+                break;
+            }
+        }
     } else {
         ret = [[InputBoxPair alloc] init];
         [ret setInputOnView:[[UITextField alloc]
