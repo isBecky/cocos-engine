@@ -56,12 +56,27 @@
 #include "engine/EngineEvents.h"
 #import <UIKit/UIKit.h>
 
+@interface CustomToolbar : UIView
+@property (nonatomic, assign) CGFloat customHeight;
+@end
+
+@implementation CustomToolbar
+- (CGSize)intrinsicContentSize {
+    return CGSizeMake(UIViewNoIntrinsicMetric, self.customHeight);
+}
+- (CGSize)sizeThatFits:(CGSize)size {
+    return CGSizeMake(size.width, self.customHeight);
+}
+@end
+
 #define ITEM_MARGIN_WIDTH               10
 #define ITEM_MARGIN_HEIGHT              10
 #define TEXT_LINE_HEIGHT                40
 #define TEXT_VIEW_MAX_LINE_SHOWN        1.5
 #define BUTTON_HEIGHT                   (TEXT_LINE_HEIGHT - ITEM_MARGIN_HEIGHT)
 #define BUTTON_WIDTH                    60
+
+
 //TODO: change the proccedure of showing inputbox, possibly become a property
 const bool INPUTBOX_HIDDEN = true; // Toggle if Inputbox is visible
 /*************************************************************************
@@ -350,62 +365,18 @@ static EditboxManager *instance = nil;
     [textInputDictionnary release];
     [super dealloc];
 }
-- (UIBarButtonItem*) setInputWidthOf: (UIToolbar*)toolbar{
-    CGFloat totalItemsWidth = ITEM_MARGIN_WIDTH;
-    UIBarButtonItem *textViewBarButtonItem = nil;
-    UIView *view;
-    for (UIBarButtonItem *barButtonItem in toolbar.items) {
-        UIView *custom = [barButtonItem customView];
-        if ((view = [barButtonItem valueForKey:@"view"])) {
-            if ([view isKindOfClass:[UITextView class]] || [view isKindOfClass:[UITextField class]] ||
-                (custom && custom.subviews.count > 0 && ([custom.subviews.firstObject isKindOfClass:[UITextField class]] || [custom.subviews.firstObject isKindOfClass:[UITextView class]]))) {
-                textViewBarButtonItem = barButtonItem;
-            } else if ([view isKindOfClass:[UIButton class]]) {
-                // Docs say width can be negative for variable size items
-                totalItemsWidth += BUTTON_WIDTH + ITEM_MARGIN_WIDTH;
-            }
-        } else {
-            totalItemsWidth += barButtonItem.width + ITEM_MARGIN_WIDTH;
-        }
-        totalItemsWidth += ITEM_MARGIN_WIDTH;
-    }
-    CGFloat targetWidth = getSafeAreaRect().size.width - totalItemsWidth;
-    UIView *customView = [textViewBarButtonItem customView];
-    [customView setFrame:CGRectMake(0, 0, targetWidth, getTextInputHeight(g_isMultiline))];
-    textViewBarButtonItem.width = targetWidth;
-    
-    // For iOS 11+ and Xcode 16/26.5+, force width using explicit Auto Layout constraints
-    // Keep translatesAutoresizingMaskIntoConstraints = YES so the system handles Y-axis alignment
-    NSLayoutConstraint *widthConstraint = [NSLayoutConstraint constraintWithItem:customView
-                                                                       attribute:NSLayoutAttributeWidth
-                                                                       relatedBy:NSLayoutRelationEqual
-                                                                          toItem:nil
-                                                                       attribute:NSLayoutAttributeNotAnAttribute
-                                                                      multiplier:1.0
-                                                                        constant:targetWidth];
-    widthConstraint.active = YES;
-    
-    NSLayoutConstraint *heightConstraint = [NSLayoutConstraint constraintWithItem:customView
-                                                                        attribute:NSLayoutAttributeHeight
-                                                                        relatedBy:NSLayoutRelationEqual
-                                                                           toItem:nil
-                                                                        attribute:NSLayoutAttributeNotAnAttribute
-                                                                       multiplier:1.0
-                                                                         constant:getTextInputHeight(g_isMultiline)];
-    heightConstraint.active = YES;
-    
-    NSLog(@"[Cocos EditBox Fix] setInputWidthOf called, targetWidth: %f", targetWidth);
-    
-    return textViewBarButtonItem;
+- (void) setInputWidthOf: (UIView*)toolbar{
+    // Auto Layout handles all dynamic screen width sizing and rotation automatically!
 }
 - (void) addInputAccessoryViewForTextView: (InputBoxPair*)inputbox
                                      with:(const cc::EditBox::ShowInfo*)showInfo{
     CGRect safeView = getSafeAreaRect();
-    UIToolbar* toolbar = [[UIToolbar alloc]
+    CustomToolbar* toolbar = [[CustomToolbar alloc]
                           initWithFrame:CGRectMake(0,
                                                    0,
                                                    safeView.size.width,
-                                                   getTextInputHeight(g_isMultiline) + ITEM_MARGIN_HEIGHT)];
+                                                   80)];
+    toolbar.customHeight = 80;
     [toolbar setBackgroundColor:[UIColor darkGrayColor]];
     
     UITextView* textView = [[UITextView alloc] init];
@@ -416,10 +387,11 @@ static EditboxManager *instance = nil;
     textView.text = [NSString stringWithUTF8String:showInfo->defaultValue.c_str()];
     
     // Create a container view to act as B, preventing A from leaking past its margins
-    UIView *container = [[UIView alloc] initWithFrame:CGRectMake(0, 0, safeView.size.width - BUTTON_WIDTH - ITEM_MARGIN_WIDTH * 4, getTextInputHeight(g_isMultiline))];
+    UIView *container = [[UIView alloc] init];
     container.backgroundColor = [UIColor clearColor];
     [container addSubview:textView];
     
+    // Constraints inside container:
     textView.translatesAutoresizingMaskIntoConstraints = NO;
     [NSLayoutConstraint activateConstraints:@[
         [textView.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:15],
@@ -431,18 +403,11 @@ static EditboxManager *instance = nil;
     TextViewDelegate* delegate = [[TextViewDelegate alloc] initWithPairs:[inputbox inputOnView] and:textView];
     inputbox.inputDelegate = delegate;
     textView.delegate = delegate;
-    UIBarButtonItem *textViewItem = [[UIBarButtonItem alloc] initWithCustomView:container];
-    [container release];
-    [textView release];
     
     if (!btnHandler){
         btnHandler = [[ButtonHandler alloc] init];
     }
-    UIButton *confirmBtn = [[UIButton alloc]
-                            initWithFrame:CGRectMake(0,
-                                                     0,
-                                                     BUTTON_WIDTH,
-                                                     BUTTON_HEIGHT)];
+    UIButton *confirmBtn = [[UIButton alloc] init];
     [confirmBtn addTarget:btnHandler
                    action:@selector(buttonTapped:)
          forControlEvents:UIControlEventTouchUpInside];
@@ -451,30 +416,45 @@ static EditboxManager *instance = nil;
     [confirmBtn setTitleColor:[UIColor systemBlueColor]
                   forState:UIControlStateNormal];
     [confirmBtn setTitleColor:[UIColor darkTextColor]
-                  forState:UIControlStateHighlighted]; // Hight light state triggered when the button is tapped.
-    UIBarButtonItem *confirm = [[UIBarButtonItem alloc]initWithCustomView:confirmBtn];
+                  forState:UIControlStateHighlighted];
     
-    [toolbar setItems:@[textViewItem, confirm] animated:YES];
-    UIBarButtonItem* textViewBarButtonItem = [self setInputWidthOf:toolbar];
+    [toolbar addSubview:container];
+    [toolbar addSubview:confirmBtn];
+    
+    container.translatesAutoresizingMaskIntoConstraints = NO;
+    confirmBtn.translatesAutoresizingMaskIntoConstraints = NO;
+    
+    [NSLayoutConstraint activateConstraints:@[
+        // 1. Container B constraints (fully customizable top/bottom margins!)
+        [container.leadingAnchor constraintEqualToAnchor:toolbar.safeAreaLayoutGuide.leadingAnchor constant:15],
+        [container.trailingAnchor constraintEqualToAnchor:confirmBtn.leadingAnchor constant:-10],
+        [container.topAnchor constraintEqualToAnchor:toolbar.topAnchor constant:10], // Beautiful 10px top margin!
+        [container.bottomAnchor constraintEqualToAnchor:toolbar.bottomAnchor constant:-10], // Beautiful 10px bottom margin!
+        
+        // 2. Done button constraints
+        [confirmBtn.trailingAnchor constraintEqualToAnchor:toolbar.safeAreaLayoutGuide.trailingAnchor constant:-15],
+        [confirmBtn.widthAnchor constraintEqualToConstant:BUTTON_WIDTH],
+        [confirmBtn.centerYAnchor constraintEqualToAnchor:container.centerYAnchor],
+        [confirmBtn.heightAnchor constraintEqualToConstant:34]
+    ]];
+    
     ((UITextView*)[inputbox inputOnView]).inputAccessoryView = toolbar;
+    [inputbox setInputOnToolbar:textView];
     
-    [inputbox setInputOnToolbar:textView]; // Direct reference to UITextView
-    //release for NON ARC ENV
-    [toolbar release];
+    [container release];
     [textView release];
     [confirmBtn release];
-    [textViewItem release];
-    [confirm release];
-    
+    [toolbar release];
 }
 - (void) addInputAccessoryViewForTextField: (InputBoxPair*)inputbox
                                       with: (const cc::EditBox::ShowInfo*)showInfo{
     CGRect safeView = getSafeAreaRect();
-    UIToolbar* toolbar = [[UIToolbar alloc]
+    CustomToolbar* toolbar = [[CustomToolbar alloc]
                           initWithFrame:CGRectMake(0,
                                                    0,
                                                    safeView.size.width,
-                                                   TEXT_LINE_HEIGHT + ITEM_MARGIN_HEIGHT)];
+                                                   60)];
+    toolbar.customHeight = 60;
     [toolbar setBackgroundColor:[UIColor darkGrayColor]];
     
     UITextField* textField = [[UITextField alloc] init];
@@ -484,10 +464,11 @@ static EditboxManager *instance = nil;
     textField.text = [NSString stringWithUTF8String:showInfo->defaultValue.c_str()];
     
     // Create a container view to act as B, preventing A from leaking past its margins
-    UIView *container = [[UIView alloc] initWithFrame:CGRectMake(0, 0, safeView.size.width - BUTTON_WIDTH - ITEM_MARGIN_WIDTH * 4, TEXT_LINE_HEIGHT)];
+    UIView *container = [[UIView alloc] init];
     container.backgroundColor = [UIColor clearColor];
     [container addSubview:textField];
     
+    // Constraints inside container:
     textField.translatesAutoresizingMaskIntoConstraints = NO;
     [NSLayoutConstraint activateConstraints:@[
         [textField.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:15],
@@ -500,18 +481,11 @@ static EditboxManager *instance = nil;
     textField.delegate = delegate;
     inputbox.inputDelegate = delegate;
     [textField addTarget:delegate action:@selector(textFieldDidChange:) forControlEvents:UIControlEventEditingChanged];
-    UIBarButtonItem *textFieldItem = [[UIBarButtonItem alloc] initWithCustomView:container];
-    [container release];
-    [textField release];
     
     if (!btnHandler){
         btnHandler = [[ButtonHandler alloc] init];
     }
-    UIButton *confirmBtn = [[UIButton alloc]
-                            initWithFrame:CGRectMake(0,
-                                                     0,
-                                                     BUTTON_WIDTH,
-                                                     BUTTON_HEIGHT)];
+    UIButton *confirmBtn = [[UIButton alloc] init];
     [confirmBtn addTarget:btnHandler
                    action:@selector(buttonTapped:)
          forControlEvents:UIControlEventTouchUpInside];
@@ -520,21 +494,35 @@ static EditboxManager *instance = nil;
     [confirmBtn setTitleColor:[UIColor systemBlueColor]
                   forState:UIControlStateNormal];
     [confirmBtn setTitleColor:[UIColor darkTextColor]
-                  forState:UIControlStateHighlighted]; // Hight light state triggered when the button is tapped.
-    UIBarButtonItem *confirm = [[UIBarButtonItem alloc]initWithCustomView:confirmBtn];
+                  forState:UIControlStateHighlighted];
     
-    [toolbar setItems:@[textFieldItem, confirm] animated:YES];
+    [toolbar addSubview:container];
+    [toolbar addSubview:confirmBtn];
     
-    UIBarButtonItem* textFieldBarButtonItem = [self setInputWidthOf:toolbar];
+    container.translatesAutoresizingMaskIntoConstraints = NO;
+    confirmBtn.translatesAutoresizingMaskIntoConstraints = NO;
+    
+    [NSLayoutConstraint activateConstraints:@[
+        // 1. Container B constraints (fully customizable top/bottom margins!)
+        [container.leadingAnchor constraintEqualToAnchor:toolbar.safeAreaLayoutGuide.leadingAnchor constant:15],
+        [container.trailingAnchor constraintEqualToAnchor:confirmBtn.leadingAnchor constant:-10],
+        [container.topAnchor constraintEqualToAnchor:toolbar.topAnchor constant:13], // Beautiful 13px top margin!
+        [container.bottomAnchor constraintEqualToAnchor:toolbar.bottomAnchor constant:-13], // Beautiful 13px bottom margin!
+        
+        // 2. Done button constraints
+        [confirmBtn.trailingAnchor constraintEqualToAnchor:toolbar.safeAreaLayoutGuide.trailingAnchor constant:-15],
+        [confirmBtn.widthAnchor constraintEqualToConstant:BUTTON_WIDTH],
+        [confirmBtn.centerYAnchor constraintEqualToAnchor:container.centerYAnchor],
+        [confirmBtn.heightAnchor constraintEqualToConstant:34]
+    ]];
+    
     ((UITextField*)[inputbox inputOnView]).inputAccessoryView = toolbar;
-    [inputbox setInputOnToolbar:textField]; // Direct reference to UITextField
+    [inputbox setInputOnToolbar:textField];
     
-    //release for NON ARC ENV
-    [toolbar release];
+    [container release];
     [textField release];
     [confirmBtn release];
-    [textFieldItem release];
-    [confirm release];
+    [toolbar release];
 }
 
 - (id) createTextView:    (const cc::EditBox::ShowInfo *)showInfo {
@@ -551,10 +539,8 @@ static EditboxManager *instance = nil;
                                  showInfo->width,
                                  showInfo->height)];
         CGRect safeArea = getSafeAreaRect();
-        [[[ret inputOnView] inputAccessoryView] setFrame:CGRectMake(0,
-                                                                           0,
-                                                                           safeArea.size.width,
-                                                                    getTextInputHeight(g_isMultiline) + ITEM_MARGIN_HEIGHT)];
+        CustomToolbar *toolbar = (CustomToolbar *)[[ret inputOnView] inputAccessoryView];
+        [toolbar setFrame:CGRectMake(0, 0, safeArea.size.width, toolbar.customHeight)];
         [self setInputWidthOf:[[ret inputOnView] inputAccessoryView] ];
     } else {
         ret = [[InputBoxPair alloc] init];
@@ -583,10 +569,8 @@ static EditboxManager *instance = nil;
                                  showInfo->width,
                                  showInfo->height)];
         CGRect safeArea = getSafeAreaRect();
-        [[[ret inputOnView] inputAccessoryView] setFrame:CGRectMake(0,
-                                                                           0,
-                                                                    safeArea.size.width,
-                                                                    getTextInputHeight(g_isMultiline) + ITEM_MARGIN_HEIGHT)];
+        CustomToolbar *toolbar = (CustomToolbar *)[[ret inputOnView] inputAccessoryView];
+        [toolbar setFrame:CGRectMake(0, 0, safeArea.size.width, toolbar.customHeight)];
         [self setInputWidthOf:[[ret inputOnView] inputAccessoryView] ];
     } else {
         ret = [[InputBoxPair alloc] init];
@@ -627,10 +611,8 @@ static EditboxManager *instance = nil;
          if(![[curView inputOnToolbar] becomeFirstResponder]) {
              CC_LOG_ERROR("inputOnToolbar becomeFirstResponder error!");
          }
-    });
-
+     });
 }
-// Change the focus point to the TextField or TextView on the toolbar.
 - (void) hide {
    if ([[curView inputOnToolbar] isFirstResponder]) {
        [[curView inputOnToolbar] resignFirstResponder];
