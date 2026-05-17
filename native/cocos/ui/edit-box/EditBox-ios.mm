@@ -352,11 +352,13 @@ static EditboxManager *instance = nil;
 }
 - (UIBarButtonItem*) setInputWidthOf: (UIToolbar*)toolbar{
     CGFloat totalItemsWidth = ITEM_MARGIN_WIDTH;
-    UIBarButtonItem *textViewBarButtonItem;
+    UIBarButtonItem *textViewBarButtonItem = nil;
     UIView *view;
     for (UIBarButtonItem *barButtonItem in toolbar.items) {
+        UIView *custom = [barButtonItem customView];
         if ((view = [barButtonItem valueForKey:@"view"])) {
-            if ([view isKindOfClass:[UITextView class]] || [view isKindOfClass:[UITextField class]]) {
+            if ([view isKindOfClass:[UITextView class]] || [view isKindOfClass:[UITextField class]] ||
+                (custom && custom.subviews.count > 0 && ([custom.subviews.firstObject isKindOfClass:[UITextField class]] || [custom.subviews.firstObject isKindOfClass:[UITextView class]]))) {
                 textViewBarButtonItem = barButtonItem;
             } else if ([view isKindOfClass:[UIButton class]]) {
                 // Docs say width can be negative for variable size items
@@ -407,16 +409,31 @@ static EditboxManager *instance = nil;
     [toolbar setBackgroundColor:[UIColor darkGrayColor]];
     
     UITextView* textView = [[UITextView alloc] init];
-    textView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     textView.textColor = [UIColor blackColor];
     textView.backgroundColor = [UIColor whiteColor];
     textView.layer.cornerRadius = 5.0;
     textView.clipsToBounds = YES;
     textView.text = [NSString stringWithUTF8String:showInfo->defaultValue.c_str()];
+    
+    // Create a container view to act as B, preventing A from leaking past its margins
+    UIView *container = [[UIView alloc] initWithFrame:CGRectMake(0, 0, safeView.size.width - BUTTON_WIDTH - ITEM_MARGIN_WIDTH * 4, getTextInputHeight(g_isMultiline))];
+    container.backgroundColor = [UIColor clearColor];
+    [container addSubview:textView];
+    
+    textView.translatesAutoresizingMaskIntoConstraints = NO;
+    [NSLayoutConstraint activateConstraints:@[
+        [textView.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:15],
+        [textView.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [textView.topAnchor constraintEqualToAnchor:container.topAnchor],
+        [textView.bottomAnchor constraintEqualToAnchor:container.bottomAnchor]
+    ]];
+    
     TextViewDelegate* delegate = [[TextViewDelegate alloc] initWithPairs:[inputbox inputOnView] and:textView];
     inputbox.inputDelegate = delegate;
     textView.delegate = delegate;
-    UIBarButtonItem *textViewItem = [[UIBarButtonItem alloc] initWithCustomView:textView];
+    UIBarButtonItem *textViewItem = [[UIBarButtonItem alloc] initWithCustomView:container];
+    [container release];
+    [textView release];
     
     if (!btnHandler){
         btnHandler = [[ButtonHandler alloc] init];
@@ -441,7 +458,7 @@ static EditboxManager *instance = nil;
     UIBarButtonItem* textViewBarButtonItem = [self setInputWidthOf:toolbar];
     ((UITextView*)[inputbox inputOnView]).inputAccessoryView = toolbar;
     
-    [inputbox setInputOnToolbar:textViewBarButtonItem.customView];
+    [inputbox setInputOnToolbar:textView]; // Direct reference to UITextView
     //release for NON ARC ENV
     [toolbar release];
     [textView release];
@@ -461,16 +478,31 @@ static EditboxManager *instance = nil;
     [toolbar setBackgroundColor:[UIColor darkGrayColor]];
     
     UITextField* textField = [[UITextField alloc] init];
-    textField.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     textField.borderStyle = UITextBorderStyleRoundedRect;
     textField.textColor = [UIColor blackColor];
     textField.backgroundColor = [UIColor whiteColor];
     textField.text = [NSString stringWithUTF8String:showInfo->defaultValue.c_str()];
+    
+    // Create a container view to act as B, preventing A from leaking past its margins
+    UIView *container = [[UIView alloc] initWithFrame:CGRectMake(0, 0, safeView.size.width - BUTTON_WIDTH - ITEM_MARGIN_WIDTH * 4, TEXT_LINE_HEIGHT)];
+    container.backgroundColor = [UIColor clearColor];
+    [container addSubview:textField];
+    
+    textField.translatesAutoresizingMaskIntoConstraints = NO;
+    [NSLayoutConstraint activateConstraints:@[
+        [textField.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:15],
+        [textField.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [textField.topAnchor constraintEqualToAnchor:container.topAnchor],
+        [textField.bottomAnchor constraintEqualToAnchor:container.bottomAnchor]
+    ]];
+    
     TextFieldDelegate* delegate = [[TextFieldDelegate alloc] initWithPairs:[inputbox inputOnView] and:textField];
     textField.delegate = delegate;
     inputbox.inputDelegate = delegate;
     [textField addTarget:delegate action:@selector(textFieldDidChange:) forControlEvents:UIControlEventEditingChanged];
-    UIBarButtonItem *textFieldItem = [[UIBarButtonItem alloc] initWithCustomView:textField];
+    UIBarButtonItem *textFieldItem = [[UIBarButtonItem alloc] initWithCustomView:container];
+    [container release];
+    [textField release];
     
     if (!btnHandler){
         btnHandler = [[ButtonHandler alloc] init];
@@ -493,10 +525,9 @@ static EditboxManager *instance = nil;
     
     [toolbar setItems:@[textFieldItem, confirm] animated:YES];
     
-    
     UIBarButtonItem* textFieldBarButtonItem = [self setInputWidthOf:toolbar];
     ((UITextField*)[inputbox inputOnView]).inputAccessoryView = toolbar;
-    [inputbox setInputOnToolbar:textFieldBarButtonItem.customView];
+    [inputbox setInputOnToolbar:textField]; // Direct reference to UITextField
     
     //release for NON ARC ENV
     [toolbar release];
