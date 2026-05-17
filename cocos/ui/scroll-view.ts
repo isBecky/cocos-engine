@@ -49,6 +49,8 @@ const TOLERANCE = 1e4;
 const MOVEMENT_FACTOR = 0.7;
 const _tempVec3 = v3();
 const _tempVec3_1 = v3();
+const _tempVec3_2 = v3();
+const _tempVec3_3 = v3();
 const _tempVec2 = v2();
 const _tempVec2_1 = v2();
 
@@ -857,7 +859,8 @@ export class ScrollView extends ViewGroup {
 
     private _getContentPosition (): Vec3 {
         if (!this._content) {
-            return Vec3.ZERO.clone();
+            this._contentPos.set(Vec3.ZERO);
+            return this._contentPos;
         }
 
         this._contentPos.set(this._content.position);
@@ -1750,9 +1753,12 @@ export class ScrollView extends ViewGroup {
             percentage = quintEaseOut(percentage);
         }
 
-        const clonedAutoScrollTargetDelta = self._autoScrollTargetDelta.clone();
+        const clonedAutoScrollTargetDelta = _tempVec3_1;
+        Vec3.copy(clonedAutoScrollTargetDelta, self._autoScrollTargetDelta);
         clonedAutoScrollTargetDelta.multiplyScalar(percentage);
-        const clonedAutoScrollStartPosition = self._autoScrollStartPosition.clone();
+        
+        const clonedAutoScrollStartPosition = _tempVec3_2;
+        Vec3.copy(clonedAutoScrollStartPosition, self._autoScrollStartPosition);
         clonedAutoScrollStartPosition.add(clonedAutoScrollTargetDelta);
         let reachedEnd = Math.abs(percentage - 1) <= EPSILON;
 
@@ -1763,7 +1769,8 @@ export class ScrollView extends ViewGroup {
         }
 
         if (self.elastic) {
-            const brakeOffsetPosition = clonedAutoScrollStartPosition.clone();
+            const brakeOffsetPosition = _tempVec3_3;
+            Vec3.copy(brakeOffsetPosition, clonedAutoScrollStartPosition);
             brakeOffsetPosition.subtract(self._autoScrollBrakingStartPosition);
             if (isAutoScrollBrake) {
                 brakeOffsetPosition.multiplyScalar(brakingFactor);
@@ -1771,7 +1778,8 @@ export class ScrollView extends ViewGroup {
             clonedAutoScrollStartPosition.set(self._autoScrollBrakingStartPosition);
             clonedAutoScrollStartPosition.add(brakeOffsetPosition);
         } else {
-            const moveDelta = clonedAutoScrollStartPosition.clone();
+            const moveDelta = _tempVec3_3;
+            Vec3.copy(moveDelta, clonedAutoScrollStartPosition);
             moveDelta.subtract(self.getContentPosition());
             const outOfBoundary = self._getHowMuchOutOfBoundary(moveDelta);
             if (!outOfBoundary.equals(Vec3.ZERO, EPSILON)) {
@@ -1784,7 +1792,8 @@ export class ScrollView extends ViewGroup {
             self._autoScrolling = false;
         }
 
-        const deltaMove = clonedAutoScrollStartPosition.clone();
+        const deltaMove = _tempVec3_3;
+        Vec3.copy(deltaMove, clonedAutoScrollStartPosition);
         deltaMove.subtract(self._getContentPosition());
         self._clampDelta(deltaMove);
         self._moveContent(deltaMove, reachedEnd);
