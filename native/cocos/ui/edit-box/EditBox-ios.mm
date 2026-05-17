@@ -411,7 +411,11 @@ static EditboxManager *instance = nil;
     [confirmBtn addTarget:btnHandler
                    action:@selector(buttonTapped:)
          forControlEvents:UIControlEventTouchUpInside];
-    [confirmBtn setTitle:[NSString stringWithUTF8String:showInfo->confirmType.c_str()]
+    NSString *confirmTitle = [NSString stringWithUTF8String:showInfo->confirmType.c_str()];
+    if (confirmTitle.length > 0) {
+        confirmTitle = [confirmTitle capitalizedString];
+    }
+    [confirmBtn setTitle:confirmTitle
              forState:UIControlStateNormal];
     [confirmBtn setTitleColor:[UIColor systemBlueColor]
                   forState:UIControlStateNormal];
@@ -489,7 +493,11 @@ static EditboxManager *instance = nil;
     [confirmBtn addTarget:btnHandler
                    action:@selector(buttonTapped:)
          forControlEvents:UIControlEventTouchUpInside];
-    [confirmBtn setTitle:[NSString stringWithUTF8String:showInfo->confirmType.c_str()]
+    NSString *confirmTitle = [NSString stringWithUTF8String:showInfo->confirmType.c_str()];
+    if (confirmTitle.length > 0) {
+        confirmTitle = [confirmTitle capitalizedString];
+    }
+    [confirmBtn setTitle:confirmTitle
              forState:UIControlStateNormal];
     [confirmBtn setTitleColor:[UIColor systemBlueColor]
                   forState:UIControlStateNormal];
