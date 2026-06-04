@@ -33,6 +33,7 @@ import { Size } from '../../core/math';
 import { EventTouch } from '../../input/types';
 import { Node } from '../../scene-graph/node';
 import { Label, VerticalTextAlignment } from '../../2d/components/label';
+import { UIOpacity } from '../../2d/components/ui-opacity';
 import { Sprite, SpriteEventType } from '../../2d/components/sprite';
 import { EditBoxImpl } from './edit-box-impl';
 import { EditBoxImplBase } from './edit-box-impl-base';
@@ -546,10 +547,14 @@ export class EditBox extends Component {
     public _hideLabels (): void {
         this._isLabelVisible = false;
         if (this._textLabel) {
-            this._textLabel.node.active = false;
+            let opacityComp = this._textLabel.node.getComponent(UIOpacity);
+            if (!opacityComp) opacityComp = this._textLabel.node.addComponent(UIOpacity);
+            opacityComp.opacity = 0;
         }
         if (this._placeholderLabel) {
-            this._placeholderLabel.node.active = false;
+            let opacityComp = this._placeholderLabel.node.getComponent(UIOpacity);
+            if (!opacityComp) opacityComp = this._placeholderLabel.node.addComponent(UIOpacity);
+            opacityComp.opacity = 0;
         }
     }
 
@@ -667,13 +672,19 @@ export class EditBox extends Component {
     }
 
     protected _updateLabels (): void {
-        if (this._isLabelVisible) {
-            const content = this._string;
-            if (this._textLabel) {
-                this._textLabel.node.active = (content !== '');
+        const content = this._string;
+        if (this._textLabel) {
+            this._textLabel.node.active = (content !== '');
+            if (this._isLabelVisible) {
+                const opacityComp = this._textLabel.node.getComponent(UIOpacity);
+                if (opacityComp) opacityComp.opacity = 255;
             }
-            if (this._placeholderLabel) {
-                this._placeholderLabel.node.active = (content === '');
+        }
+        if (this._placeholderLabel) {
+            this._placeholderLabel.node.active = (content === '');
+            if (this._isLabelVisible) {
+                const opacityComp = this._placeholderLabel.node.getComponent(UIOpacity);
+                if (opacityComp) opacityComp.opacity = 255;
             }
         }
     }

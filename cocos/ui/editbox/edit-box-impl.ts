@@ -96,6 +96,7 @@ export class EditBoxImpl extends EditBoxImplBase {
     private _textLabelFontSize: number | null = null;
     private _textLabelFontColor = null;
     private _textLabelAlign = null;
+    private _textLabelLineHeight: number | null = null;
     private _placeholderLabelFont = null;
     private _placeholderLabelFontSize: number | null = null;
     private _placeholderLabelFontColor = null;
@@ -476,6 +477,8 @@ export class EditBoxImpl extends EditBoxImplBase {
         elem.style.height = '100%';
         elem.style.outline = 'medium';
         elem.style.padding = '0';
+        elem.style.margin = '0';
+        elem.style.boxSizing = 'border-box';
         elem.style.textTransform = 'none';
         elem.style.display = 'none';
         elem.style.position = 'absolute';
@@ -525,11 +528,13 @@ export class EditBoxImpl extends EditBoxImplBase {
         }
 
         const fontSize = textLabel.fontSize * textLabel.node.scale.y;
+        const lineHeight = textLabel.lineHeight * textLabel.node.scale.y;
 
         if (this._textLabelFont === font
             && this._textLabelFontSize === fontSize
             && this._textLabelFontColor === textLabel.fontColor
-            && this._textLabelAlign === textLabel.horizontalAlign) {
+            && this._textLabelAlign === textLabel.horizontalAlign
+            && this._textLabelLineHeight === lineHeight) {
             return;
         }
 
@@ -537,6 +542,7 @@ export class EditBoxImpl extends EditBoxImplBase {
         this._textLabelFontSize = fontSize;
         this._textLabelFontColor = textLabel.fontColor;
         this._textLabelAlign = textLabel.horizontalAlign;
+        this._textLabelLineHeight = lineHeight;
 
         if (!this._edTxt) {
             return;
@@ -546,6 +552,7 @@ export class EditBoxImpl extends EditBoxImplBase {
         elem.style.fontSize = `${fontSize}px`;
         elem.style.color = textLabel.color.toCSS();
         elem.style.fontFamily = font;
+        elem.style.lineHeight = `${lineHeight}px`;
 
         switch (textLabel.horizontalAlign) {
         case Label.HorizontalAlign.LEFT:
