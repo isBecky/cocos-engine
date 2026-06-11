@@ -547,6 +547,15 @@ class DeviceComputeQueue implements RecordingInterface {
 }
 
 class DeviceRenderQueue implements RecordingInterface {
+    preRecord(): void {
+        throw new Error('Method not implemented.');
+    }
+    record(): void {
+        throw new Error('Method not implemented.');
+    }
+    postRecord(): void {
+        throw new Error('Method not implemented.');
+    }
     private _renderScenes: DeviceRenderScene[] = [];
     private _devicePass?: DeviceRenderPass;
     private _hint: QueueHint = QueueHint.NONE;
@@ -600,6 +609,8 @@ class DeviceRenderQueue implements RecordingInterface {
     createBlitDesc (blit: Blit): void {
         if (!this._blitDesc) {
             this._blitDesc = new BlitDesc(blit);
+        } else {
+            this._blitDesc.blit = blit;
         }
         this._blitDesc.createScreenQuad();
         this._blitDesc.createStageDescriptor();
