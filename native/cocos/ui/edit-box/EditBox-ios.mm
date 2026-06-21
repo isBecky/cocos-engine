@@ -246,6 +246,34 @@ void onParentViewTouched(const cc::CustomEvent &touchEvent){
     }
     tViewOnView.text = textView.text;
     tViewOnToolbar.text = textView.text;
+    
+    // Auto-resize toolbar based on text content
+    if ([textView.superview.superview isKindOfClass:[CustomToolbar class]]) {
+        CustomToolbar *toolbar = (CustomToolbar *)textView.superview.superview;
+        CGFloat minHeight = 80.0;
+        CGFloat maxHeight = 180.0; // Increased max height
+        
+        CGSize sizeToFit = [textView sizeThatFits:CGSizeMake(textView.bounds.size.width, MAXFLOAT)];
+        // The container has top 10, bottom 10 margins, so toolbar target height is text height + 20
+        CGFloat targetHeight = sizeToFit.height + 20.0;
+        
+        if (targetHeight < minHeight) {
+            targetHeight = minHeight;
+        } else if (targetHeight > maxHeight) {
+            targetHeight = maxHeight;
+        }
+        
+        if (fabs(toolbar.customHeight - targetHeight) > 1.0) {
+            toolbar.customHeight = targetHeight;
+            [toolbar invalidateIntrinsicContentSize];
+            
+            // Explicitly force the layout of the input accessory view to apply the intrinsic content size change
+            [UIView animateWithDuration:0.15 animations:^{
+                [toolbar.superview layoutIfNeeded];
+            }];
+        }
+    }
+
     callJSFunc("input", [textView.text UTF8String]);
 }
 @end
@@ -377,11 +405,13 @@ static EditboxManager *instance = nil;
                                                    safeView.size.width,
                                                    80)];
     toolbar.customHeight = 80;
+    toolbar.autoresizingMask = UIViewAutoresizingFlexibleHeight; // Ensure iOS respects intrinsic content size change
     [toolbar setBackgroundColor:[UIColor darkGrayColor]];
     
     UITextView* textView = [[UITextView alloc] init];
     textView.textColor = [UIColor blackColor];
     textView.backgroundColor = [UIColor whiteColor];
+    textView.font = [UIFont systemFontOfSize:18.0];
     textView.layer.cornerRadius = 5.0;
     textView.clipsToBounds = YES;
     textView.text = [NSString stringWithUTF8String:showInfo->defaultValue.c_str()];
@@ -469,6 +499,7 @@ static EditboxManager *instance = nil;
     textField.borderStyle = UITextBorderStyleRoundedRect;
     textField.textColor = [UIColor blackColor];
     textField.backgroundColor = [UIColor whiteColor];
+    textField.font = [UIFont systemFontOfSize:18.0];
     textField.text = [NSString stringWithUTF8String:showInfo->defaultValue.c_str()];
     if (@available(iOS 11.0, *)) {
         textField.smartQuotesType = UITextSmartQuotesTypeNo;
@@ -582,6 +613,35 @@ static EditboxManager *instance = nil;
     }
     ((UITextView*)[ret inputOnToolbar]).text = [NSString stringWithUTF8String:showInfo->defaultValue.c_str()];
     ((UITextView*)[ret inputOnView]).text = [NSString stringWithUTF8String:showInfo->defaultValue.c_str()];
+    
+    // Auto-calculate initial height based on initial text content
+    CustomToolbar *toolbar = (CustomToolbar *)[[ret inputOnView] inputAccessoryView];
+    UITextView *textView = (UITextView*)[ret inputOnToolbar];
+    CGRect safeArea = getSafeAreaRect();
+    
+    CGFloat minHeight = 80.0;
+    CGFloat maxHeight = 180.0;
+    
+    // Calculate target width of textView based on constraints:
+    // toolbar width = safeArea.size.width
+    // container leading = 15, trailing to btn = -10, btn width = 60, btn trailing = -15 -> container width = toolbar width - 100
+    // textView leading to container = 15, trailing = 0 -> textView width = container width - 15 = toolbar width - 115
+    CGFloat targetWidth = safeArea.size.width - 115.0;
+    
+    CGSize sizeToFit = [textView sizeThatFits:CGSizeMake(targetWidth, MAXFLOAT)];
+    CGFloat targetHeight = sizeToFit.height + 20.0;
+    
+    if (targetHeight < minHeight) {
+        targetHeight = minHeight;
+    } else if (targetHeight > maxHeight) {
+        targetHeight = maxHeight;
+    }
+    
+    if (fabs(toolbar.customHeight - targetHeight) > 1.0) {
+        toolbar.customHeight = targetHeight;
+        [toolbar invalidateIntrinsicContentSize];
+    }
+    
     return ret;
 }
 - (id) createTextField:    (const cc::EditBox::ShowInfo*)showInfo {
